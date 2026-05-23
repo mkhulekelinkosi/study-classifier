@@ -7,8 +7,12 @@ import os
 import subprocess
 import sys
 
+# Work from the directory this file lives in
+ROOT = os.path.dirname(os.path.abspath(__file__))
+os.chdir(ROOT)
+
 # Train model if not already done
-if not os.path.exists("models/study_method_model.pkl"):
+if not os.path.exists(os.path.join(ROOT, "models", "study_method_model.pkl")):
     print("No model found — generating data and training...")
     subprocess.run([sys.executable, "generate_data.py"], check=True)
     subprocess.run([sys.executable, "train_model.py"], check=True)
@@ -16,13 +20,15 @@ if not os.path.exists("models/study_method_model.pkl"):
 else:
     print("Model already exists — skipping training.")
 
-# Start gunicorn
+# Start gunicorn — point it at api/app.py, module name is app:app
 port = os.environ.get("PORT", "5000")
-os.execvp("gunicorn", [
+cmd = [
     "gunicorn",
-    "--chdir", "api",
+    "api.app:app",          # module path: api/app.py → api.app, Flask instance → app
     "--bind", f"0.0.0.0:{port}",
-    "--workers", "2",
+    "--workers", "1",
     "--timeout", "120",
-    "app:app"
-])
+    "--chdir", ROOT,
+]
+print(f"Starting gunicorn on port {port}...")
+os.execvp("gunicorn", cmd)
